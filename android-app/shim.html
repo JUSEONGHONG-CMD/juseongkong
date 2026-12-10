@@ -1,0 +1,21 @@
+<script>
+/* 안드로이드 앱 전용: 편집기의 '저장' 기능을 앱의 저장 기능(AndroidSave)에 연결. 계정 기능(db·user·assets)은 없음 → 이 기기 작업 목록으로 동작 */
+(function(){
+  if(!window.AndroidSave)return;
+  var EXT={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',zip:'application/zip'};
+  function mimeOf(name,b){var e=(String(name).split('.').pop()||'').toLowerCase();if(e==='iework')return'application/octet-stream';return(b&&b.type)||EXT[e]||'application/octet-stream'}
+  async function save(name,data){
+    var b=data instanceof Blob?data:new Blob([data]);var id=AndroidSave.begin(String(name),mimeOf(name,b));
+    if(!id)throw{code:'failed'};
+    try{var CH=3*1024*1024;
+      for(var o=0;o<b.size;o+=CH){var u=new Uint8Array(await b.slice(o,o+CH).arrayBuffer());var s='';
+        for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+        if(!AndroidSave.append(id,btoa(s)))throw{code:'failed'}}
+      if(!AndroidSave.end(id,false))throw{code:'failed'};
+    }catch(e){try{AndroidSave.cancel(id)}catch(_){}throw e&&e.code?e:{code:'failed'}}
+    return{status:'saved'};
+  }
+  var dl=Object.freeze({save:function(o){return save(o.filename,o.data)}});
+  window.claude=Object.freeze({use:function(n){return Promise.resolve(n==='downloads'?dl:null)}});
+})();
+</script>
