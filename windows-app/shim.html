@@ -1,0 +1,16 @@
+<script>
+/* 윈도우 앱 전용: 편집기의 '저장'을 PC 폴더 저장(PCSave)에 연결. 계정 기능은 없음 → 이 PC 작업 목록으로 동작 */
+(function(){
+  if(!window.PCSave)return;
+  async function save(name,data){
+    var b=data instanceof Blob?data:new Blob([data]);var id=await PCSave.begin(String(name));
+    try{var CH=8*1024*1024;
+      for(var o=0;o<b.size;o+=CH){if(!await PCSave.chunk(id,new Uint8Array(await b.slice(o,o+CH).arrayBuffer())))throw{code:'failed'}}
+      var p=await PCSave.end(id);if(!p)throw{code:'failed'};
+    }catch(e){try{await PCSave.cancel(id)}catch(_){}throw e&&e.code?e:{code:'failed'}}
+    return{status:'saved'};
+  }
+  var dl=Object.freeze({save:function(o){return save(o.filename,o.data)}});
+  window.claude=Object.freeze({use:function(n){return Promise.resolve(n==='downloads'?dl:null)}});
+})();
+</script>
