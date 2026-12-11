@@ -199,6 +199,8 @@ public class MainActivity extends Activity {
     }
 
     /* 편집기에서 만든 사진·영상·작업 파일을 기기에 저장 (사진·영상은 갤러리, 나머지는 다운로드 폴더) */
+    private Toast lastToast;
+
     class Bridge {
         @JavascriptInterface
         public String begin(String name, String mime) {
@@ -254,7 +256,12 @@ public class MainActivity extends Activity {
                 ContentValues cv = new ContentValues();
                 cv.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 getContentResolver().update(u, cv, null, null);
-                if (!quiet) runOnUiThread(() -> Toast.makeText(MainActivity.this, kind + "에 저장했어요", Toast.LENGTH_SHORT).show());
+                /* 여러 장을 저장해도 안내가 줄줄이 밀려 뜨지 않게, 앞의 안내는 지우고 마지막 것만 보여 줌 */
+                if (!quiet) runOnUiThread(() -> {
+                    if (lastToast != null) lastToast.cancel();
+                    lastToast = Toast.makeText(MainActivity.this, kind + "에 저장했어요", Toast.LENGTH_SHORT);
+                    lastToast.show();
+                });
                 return true;
             } catch (Exception e) {
                 return false;

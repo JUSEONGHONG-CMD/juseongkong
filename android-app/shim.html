@@ -4,13 +4,14 @@
   if(!window.AndroidSave)return;
   var EXT={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',zip:'application/zip'};
   function mimeOf(name,b){var e=(String(name).split('.').pop()||'').toLowerCase();if(e==='iework')return'application/octet-stream';return(b&&b.type)||EXT[e]||'application/octet-stream'}
+  /* base64 는 브라우저 내장 기능(FileReader)으로 만듦: 글자 하나씩 이어 붙이는 것보다 훨씬 빠름 */
+  function b64(part){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){var u=String(r.result);res(u.slice(u.indexOf(',')+1))};r.onerror=function(){rej({code:'failed'})};r.readAsDataURL(part)})}
   async function save(name,data){
     var b=data instanceof Blob?data:new Blob([data]);var id=AndroidSave.begin(String(name),mimeOf(name,b));
     if(!id)throw{code:'failed'};
-    try{var CH=3*1024*1024;
-      for(var o=0;o<b.size;o+=CH){var u=new Uint8Array(await b.slice(o,o+CH).arrayBuffer());var s='';
-        for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
-        if(!AndroidSave.append(id,btoa(s)))throw{code:'failed'}}
+    try{var CH=3*1024*1024; /* 3의 배수라서 조각마다 base64 를 따로 만들어도 이어 붙이면 같음 */
+      for(var o=0;o<b.size;o+=CH){var u=await b64(b.slice(o,o+CH));
+        if(!AndroidSave.append(id,u))throw{code:'failed'}}
       if(!AndroidSave.end(id,false))throw{code:'failed'};
     }catch(e){try{AndroidSave.cancel(id)}catch(_){}throw e&&e.code?e:{code:'failed'}}
     return{status:'saved'};
