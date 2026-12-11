@@ -50,8 +50,25 @@ function create() {
   win.loadURL('app://editor/index.html');
 }
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+/* 윈도우: 처음 켤 때 바탕화면·시작 메뉴에 바로가기를 만들고, 폴더를 옮기면 바로가기도 새 위치로 고침 (지운 바로가기는 다시 만들지 않음) */
+function shortcuts() {
+  if (process.platform !== 'win32') return;
+  try {
+    app.setAppUserModelId('com.instaeditor.app');
+    const opt = { target: process.execPath, cwd: path.dirname(process.execPath), icon: path.join(__dirname, 'icon.ico'), iconIndex: 0, description: '인스타 편집기', appUserModelId: 'com.instaeditor.app' };
+    const links = [path.join(app.getPath('desktop'), '인스타편집기.lnk'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', '인스타편집기.lnk')];
+    const mark = path.join(app.getPath('userData'), 'shortcuts-made');
+    const first = !fs.existsSync(mark);
+    for (const l of links) {
+      if (first) shell.writeShortcutLink(l, 'create', opt);
+      else if (fs.existsSync(l)) { const cur = (() => { try { return shell.readShortcutLink(l).target; } catch (e) { return ''; } })(); if (cur !== opt.target) shell.writeShortcutLink(l, 'replace', opt); }
+    }
+    if (first) fs.writeFileSync(mark, '1');
+  } catch (e) {}
+}
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  shortcuts();
   protocol.handle('app', req => {
     const { pathname } = new URL(req.url);
     const f = path.join(__dirname, 'www', path.normalize(decodeURIComponent(pathname)).replace(/^([\\/]\.\.)+/, ''));
